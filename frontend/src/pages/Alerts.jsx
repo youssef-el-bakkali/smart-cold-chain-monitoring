@@ -22,15 +22,39 @@ export default function Alerts() {
   const load = async () => {
     setLoading(true);
     try {
-      const [a, d, c] = await Promise.all([
+      const [alertsResult, devicesResult, commandsResult] =
+        await Promise.allSettled([
         api.get('/alerts'),
         api.get('/devices'),
         api.get('/commands'),
       ]);
-      const assignedIds = new Set(d.data.map((item) => item.deviceId));
-      setAlerts((a.data.data || []).filter((item) => assignedIds.has(item.deviceId)));
-      setDevices(d.data);
-      setCommands(c.data);
+
+      if (alertsResult.status === 'rejected') {
+        throw alertsResult.reason;
+      }
+      if (devicesResult.status === 'rejected') {
+        throw devicesResult.reason;
+      }
+
+      const assignedIds = new Set(
+        devicesResult.value.data.map((item) => item.deviceId)
+      );
+      setAlerts(
+        (alertsResult.value.data.data || []).filter((item) =>
+          assignedIds.has(item.deviceId)
+        )
+      );
+      setDevices(devicesResult.value.data);
+
+      if (commandsResult.status === 'fulfilled') {
+        setCommands(commandsResult.value.data.data || []);
+      } else {
+        setCommands([]);
+        setError(
+          commandsResult.reason?.response?.data?.message ||
+          'Command history is unavailable'
+        );
+      }
     } catch (err) {
       setError(err.response?.data?.message || 'Unable to load alerts');
     } finally {
@@ -52,9 +76,10 @@ export default function Alerts() {
 
       try {
         const { data } = await api.get('/commands');
-        setCommands(data);
+        const list = data.data || [];
+        setCommands(list);
 
-        const command = data.find(
+        const command = list.find(
           (item) => String(item._id) === String(commandId)
         );
 
@@ -87,10 +112,11 @@ export default function Alerts() {
     setMessage('');
     setError('');
     try {
-      const { data: command } = await api.post('/commands', {
+      const { data } = await api.post('/commands', {
         deviceId,
         action,
       });
+      const command = data.data;
       setCommands((current) => [
         command,
         ...current.filter((item) => item._id !== command._id),
@@ -123,7 +149,10 @@ export default function Alerts() {
                     command.status === 'confirmed'
                 );
                 const isOn = confirmedLatest?.action === 'LED_ON';
-                const pending = latest?.status === 'pending';
+                // Sans réponse après 60 s, on réactive le bouton
+                const pending =
+                  latest?.status === 'pending' &&
+                  Date.now() - new Date(latest.sentAt).getTime() < 60000;
                 return (
                   <div key={device._id} className="rounded-xl border border-slate-200 p-4">
                     <div className="flex items-center justify-between gap-3">

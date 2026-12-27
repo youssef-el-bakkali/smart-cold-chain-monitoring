@@ -90,8 +90,8 @@ Node.js / Express Backend
 │   │   └── main/
 │   │       └── main.ino
 │   ├── config/
-│   │   ├── config.h
-│   │   └── config.example.h
+│   │   ├── config.example.h
+│   │   └── config.h          # local only, not in Git
 │   └── README.md
 ├── backend/
 │   ├── src/
@@ -100,7 +100,8 @@ Node.js / Express Backend
 │   │   ├── middleware/
 │   │   ├── models/
 │   │   ├── mqtt/
-│   │   └── routes/
+│   │   ├── routes/
+│   │   └── utils/
 │   ├── .env.example
 │   ├── package.json
 │   └── server.js
@@ -109,8 +110,8 @@ Node.js / Express Backend
 │   │   ├── components/
 │   │   ├── contexts/
 │   │   ├── pages/
-│   │   └── services/
-│   ├── App.jsx
+│   │   ├── services/
+│   │   └── App.jsx
 │   ├── package.json
 │   └── vite.config.js
 ├── database/
@@ -118,7 +119,8 @@ Node.js / Express Backend
 │   ├── collections-et-index.md
 │   └── documentation.md
 ├── documentation/
-│   └── captures/
+│   ├── captures/
+│   └── diagrammes/
 ├── docs/
 │   └── postman/
 └── README.md
@@ -238,8 +240,7 @@ Copy `esp32/config/config.example.h` to `esp32/config/config.h`, then fill in:
 
 Set `USE_SIMULATION false` to use a working DHT11 sensor and publish
 `"source": "real"`. Set `USE_SIMULATION true` to use Simulation Mode as a
-fallback and publish `"source": "simulated"`. The current project uses
-Simulation Mode because the DHT11 sensor is faulty.
+fallback, without a sensor, and publish `"source": "simulated"`.
 
 ---
 
@@ -252,7 +253,7 @@ The backend connects to MongoDB Atlas, starts the Express API, and connects to E
 - JWT login and protected routes
 - bcrypt password hashing
 - ADMIN and USER authorization
-- USER access limited to assigned devices and batches
+- USER access limited to assigned devices and batches (measurements, statistics, alerts, and LED commands included)
 - User, batch, and device CRUD
 - AuditLog for login, CRUD, commands, role changes, and denied access
 - MQTT telemetry processing
@@ -385,11 +386,15 @@ npm run preview
 | Users | `GET/POST /api/users`, `PUT/DELETE /api/users/:id` |
 | Batches | `GET/POST /api/batches`, `GET/PUT/DELETE /api/batches/:id` |
 | Devices | `GET/POST /api/devices`, `GET/PUT/DELETE /api/devices/:id` |
-| Measurements | `GET /api/measurements`, `GET /api/measurements/device/:deviceId` |
+| Measurements | `GET /api/measurements`, `GET /api/measurements/stats`, `GET /api/measurements/device/:deviceId` |
 | Alerts | `GET /api/alerts`, `PATCH /api/alerts/:id/read` |
 | Commands | `GET/POST /api/commands` |
 | AuditLog | `GET /api/auditlogs` |
 | Health | `GET /api/health` |
+
+`POST /api/commands` accepts `ON`, `OFF`, `LED_ON`, or `LED_OFF` as `action`.
+A USER who requests a device that is not assigned to them receives `403`, and
+the refusal is recorded in the AuditLog.
 
 All protected routes require:
 
@@ -568,7 +573,7 @@ The project is ready for demonstration and submission after local credentials ar
 
 ## Project Team (Binôme)
 
-- **AMJOUT Mariame** (`mariameamajout-hash`)
+- **AMAJOUT Mariame** (`mariameamajout-hash`)
 - **EL BAKKALI Youssef** (`elbkyoussef`)
 
 **Repository:** https://github.com/Amajout-mariame/smart-cold-chain-monitoring

@@ -1,9 +1,22 @@
 
+const mongoose = require('mongoose');
 const Alert = require('../models/Alert');
+const {
+  getAllowedDeviceIds,
+  denyAccess,
+  isInvalidFilter,
+} = require('../utils/deviceAccess');
 
 const getAlerts = async (req, res) => {
   try {
     const { status, deviceId, type } = req.query;
+
+    if ([status, deviceId, type].some(isInvalidFilter)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid filter',
+      });
+    }
 
     const filter = {};
 
@@ -17,6 +30,14 @@ const getAlerts = async (req, res) => {
 
     if (type) {
       filter.type = type;
+    }
+
+    const allowedIds = await getAllowedDeviceIds(req.user);
+    if (allowedIds) {
+      if (deviceId && !allowedIds.includes(deviceId)) {
+        return denyAccess(req, res);
+      }
+      if (!deviceId) filter.deviceId = { $in: allowedIds };
     }
 
     const alerts = await Alert.find(filter)
@@ -42,6 +63,13 @@ const markAlertAsRead = async (req, res) => {
   try {
     const { id } = req.params;
 
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid alert id',
+      });
+    }
+
     const alert = await Alert.findById(id);
 
     if (!alert) {
@@ -49,6 +77,11 @@ const markAlertAsRead = async (req, res) => {
         success: false,
         message: 'Alert not found',
       });
+    }
+
+    const allowedIds = await getAllowedDeviceIds(req.user);
+    if (allowedIds && !allowedIds.includes(alert.deviceId)) {
+      return denyAccess(req, res);
     }
 
     alert.status = 'read';

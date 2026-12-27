@@ -3,6 +3,9 @@ const Device = require('../models/Device');
 const Batch = require('../models/Batch');
 const Measurement = require('../models/Measurement');
 const Alert = require('../models/Alert');
+const AuditLog = require('../models/AuditLog');
+const Command = require('../models/Command');
+const { publishCommand } = require('./mqttClient');
 
 const MAX_GAP_SECONDS = Number(
   process.env.MAX_MEASUREMENT_GAP_SECONDS || 120
@@ -23,7 +26,7 @@ async function createAlert({
     status: 'new',
   });
 
-  if (existingAlert) return;
+  if (existingAlert) return false;
 
   await Alert.create({
     type,
@@ -32,6 +35,42 @@ async function createAlert({
     value,
     message,
     severity,
+  });
+
+  return true;
+}
+
+// Crée l'alerte de seuil et, si elle est nouvelle, allume la LED de l'appareil
+async function createThresholdAlert(alert) {
+  const created = await createAlert(alert);
+  if (!created) return;
+
+  const command = await Command.create({
+    deviceId: alert.deviceId,
+    action: 'LED_ON',
+    source: 'SYSTEM',
+  });
+
+  let details = `AUTO_LED_ON ${alert.type} value=${alert.value}`;
+
+  try {
+    await publishCommand({
+      commandId: command._id.toString(),
+      command: 'ON',
+    });
+  } catch (error) {
+    command.status = 'failed';
+    await command.save();
+    details += ` failed: ${error.message}`;
+    console.error('Automatic LED command error:', error.message);
+  }
+
+  await AuditLog.create({
+    userEmail: 'system',
+    action: 'COMMAND_SENT',
+    resource: 'Command',
+    resourceId: command._id.toString(),
+    details,
   });
 }
 
@@ -110,7 +149,7 @@ async function handleMeasurement(message) {
     if (!batch) return;
 
     if (temperature > batch.tempMax) {
-      await createAlert({
+      await createThresholdAlert({
         type: 'TEMP_HIGH',
         deviceId,
         batchId,
@@ -120,7 +159,7 @@ async function handleMeasurement(message) {
     }
 
     if (temperature < batch.tempMin) {
-      await createAlert({
+      await createThresholdAlert({
         type: 'TEMP_LOW',
         deviceId,
         batchId,
@@ -130,7 +169,7 @@ async function handleMeasurement(message) {
     }
 
     if (humidity > batch.humidityMax) {
-      await createAlert({
+      await createThresholdAlert({
         type: 'HUMIDITY_HIGH',
         deviceId,
         batchId,
@@ -140,7 +179,7 @@ async function handleMeasurement(message) {
     }
 
     if (humidity < batch.humidityMin) {
-      await createAlert({
+      await createThresholdAlert({
         type: 'HUMIDITY_LOW',
         deviceId,
         batchId,
@@ -172,6 +211,10 @@ async function handleMeasurement(message) {
       batch.outOfRangeMinutes >= batch.maxOutOfRangeMinutes
     ) {
       batch.verdict = 'non_conforme';
+    } else if (batch.status === 'closed') {
+      batch.verdict = 'conforme';
+    } else {
+      batch.verdict = 'en_cours';
     }
 
     await batch.save();

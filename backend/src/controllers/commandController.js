@@ -3,12 +3,27 @@ const Command = require('../models/Command');
 const Device = require('../models/Device');
 const AuditLog = require('../models/AuditLog');
 const { publishCommand } = require('../mqtt/mqttClient');
+const {
+  getAllowedDeviceIds,
+  denyAccess,
+  isInvalidFilter,
+} = require('../utils/deviceAccess');
+
+// Accepte ON / OFF (interface) et LED_ON / LED_OFF (API)
+function normalizeAction(value) {
+  if (typeof value !== 'string') return null;
+  const action = value.trim().toUpperCase();
+  if (action === 'ON' || action === 'LED_ON') return 'LED_ON';
+  if (action === 'OFF' || action === 'LED_OFF') return 'LED_OFF';
+  return null;
+}
 
 const sendCommand = async (req, res) => {
   try {
-    const { deviceId, action } = req.body;
+    const { deviceId } = req.body || {};
+    const action = normalizeAction(req.body?.action);
 
-    if (!deviceId || !['LED_ON', 'LED_OFF'].includes(action)) {
+    if (typeof deviceId !== 'string' || !deviceId || !action) {
       return res.status(400).json({
         success: false,
         message: 'deviceId and a valid action (LED_ON or LED_OFF) are required',
@@ -22,6 +37,11 @@ const sendCommand = async (req, res) => {
         success: false,
         message: 'Device not found',
       });
+    }
+
+    const allowedIds = await getAllowedDeviceIds(req.user);
+    if (allowedIds && !allowedIds.includes(deviceId)) {
+      return denyAccess(req, res);
     }
 
     const command = await Command.create({
@@ -76,14 +96,30 @@ const sendCommand = async (req, res) => {
 
 const getCommands = async (req, res) => {
   try {
-    const filter = {};
-
-    if (req.query.deviceId) {
-      filter.deviceId = req.query.deviceId;
+    const { deviceId, status } = req.query;
+    if ([deviceId, status].some(isInvalidFilter)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid filter',
+      });
     }
 
-    if (req.query.status) {
-      filter.status = req.query.status;
+    const filter = {};
+
+    if (deviceId) {
+      filter.deviceId = deviceId;
+    }
+
+    if (status) {
+      filter.status = status;
+    }
+
+    const allowedIds = await getAllowedDeviceIds(req.user);
+    if (allowedIds) {
+      if (deviceId && !allowedIds.includes(deviceId)) {
+        return denyAccess(req, res);
+      }
+      if (!deviceId) filter.deviceId = { $in: allowedIds };
     }
 
     const commands = await Command.find(filter)

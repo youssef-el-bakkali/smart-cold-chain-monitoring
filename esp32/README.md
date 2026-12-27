@@ -38,7 +38,7 @@ Arduino core.
 2. Install the libraries listed above.
 3. Open `esp32/src/main/main.ino`.
 4. Copy `esp32/config/config.example.h` to `esp32/config/config.h`.
-5. Replace the Wi-Fi placeholders in `config.h`.
+5. Replace the Wi-Fi and `YOUR_EMQX_BROKER_HOST` placeholders in `config.h`.
 6. Replace `YOUR_MQTT_PASSWORD_HERE` with the EMQX `esp32_user` password.
 7. Select an ESP32 board and the correct serial port.
 8. Compile and upload the sketch.
@@ -56,7 +56,7 @@ The supplied configuration uses:
 - Telemetry topic: `kit-esp32/06/A/team06A/telemetry`
 - Command topic: `kit-esp32/06/A/team06A/commands`
 
-Because our DHT11 sensor is faulty, Simulation Mode is enabled by default:
+Simulation Mode is enabled by default so the project can run without a sensor:
 `USE_SIMULATION = true`. It generates values around 2-10 C and 30-70%
 humidity with `"source": "simulated"`. Set `USE_SIMULATION = false` to read a
 physical DHT11 sensor and publish `"source": "real"` instead.

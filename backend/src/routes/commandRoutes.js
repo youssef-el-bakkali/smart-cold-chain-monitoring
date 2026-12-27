@@ -14,7 +14,8 @@ const {
 const router = express.Router();
 
 router.use(protect);
-router.use(authorize('ADMIN'));
+// USER : limité à ses appareils (vérifié dans le contrôleur)
+router.use(authorize('ADMIN', 'USER'));
 
 router.get('/', getCommands);
 router.post('/', sendCommand);

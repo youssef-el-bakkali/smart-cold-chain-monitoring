@@ -17,7 +17,13 @@ const commandSchema = new mongoose.Schema(
     sentBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      required: true,
+      // null pour une commande automatique (source SYSTEM)
+      default: null,
+    },
+    source: {
+      type: String,
+      enum: ['USER', 'SYSTEM'],
+      default: 'USER',
     },
     // pending = envoyée, confirmed = l'ESP32 a répondu, failed = erreur
     status: {

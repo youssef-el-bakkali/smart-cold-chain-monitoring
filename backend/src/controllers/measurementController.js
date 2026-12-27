@@ -1,10 +1,29 @@
 
 const Measurement = require('../models/Measurement');
 const mongoose = require('mongoose');
+const {
+  getAllowedDeviceIds,
+  denyAccess,
+  isInvalidFilter,
+} = require('../utils/deviceAccess');
 
 const getMeasurements = async (req, res) => {
   try {
     const { deviceId, batchId, limit = 100 } = req.query;
+
+    if ([deviceId, batchId].some(isInvalidFilter)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid filter',
+      });
+    }
+
+    if (batchId && !mongoose.isValidObjectId(batchId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid batchId',
+      });
+    }
 
     const filter = {};
 
@@ -20,6 +39,14 @@ const getMeasurements = async (req, res) => {
       Math.max(Number.parseInt(limit, 10) || 100, 1),
       500
     );
+
+    const allowedIds = await getAllowedDeviceIds(req.user);
+    if (allowedIds) {
+      if (deviceId && !allowedIds.includes(deviceId)) {
+        return denyAccess(req, res);
+      }
+      if (!deviceId) filter.deviceId = { $in: allowedIds };
+    }
 
     const measurements = await Measurement.find(filter)
       .sort({ timestamp: -1 })
@@ -44,6 +71,11 @@ const getDeviceMeasurements = async (req, res) => {
   try {
     const { deviceId } = req.params;
 
+    const allowedIds = await getAllowedDeviceIds(req.user);
+    if (allowedIds && !allowedIds.includes(deviceId)) {
+      return denyAccess(req, res);
+    }
+
     const measurements = await Measurement.find({ deviceId })
       .sort({ timestamp: -1 })
       .limit(100);
@@ -66,6 +98,13 @@ const getMeasurementStats = async (req, res) => {
   try {
     const { deviceId, batchId } = req.query;
 
+    if ([deviceId, batchId].some(isInvalidFilter)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid filter',
+      });
+    }
+
     const match = {};
 
     if (deviceId) {
@@ -81,6 +120,14 @@ const getMeasurementStats = async (req, res) => {
       }
 
       match.batch = new mongoose.Types.ObjectId(batchId);
+    }
+
+    const allowedIds = await getAllowedDeviceIds(req.user);
+    if (allowedIds) {
+      if (deviceId && !allowedIds.includes(deviceId)) {
+        return denyAccess(req, res);
+      }
+      if (!deviceId) match.deviceId = { $in: allowedIds };
     }
 
     const statistics = await Measurement.aggregate([

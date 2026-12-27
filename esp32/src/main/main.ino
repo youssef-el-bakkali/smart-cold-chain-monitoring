@@ -203,12 +203,23 @@ void publishTelemetry() {
     return;
   }
 
-  float temperature = dht.readTemperature();
-  float humidity = dht.readHumidity();
+  float temperature;
+  float humidity;
+  const char* source;
 
-  if (isnan(temperature) || isnan(humidity)) {
-    Serial.println("DHT11 read failed; telemetry not published");
-    return;
+  if (USE_SIMULATION) {
+    temperature = random(20, 101) / 10.0;
+    humidity = random(300, 701) / 10.0;
+    source = "simulated";
+  } else {
+    temperature = dht.readTemperature();
+    humidity = dht.readHumidity();
+    source = "real";
+
+    if (isnan(temperature) || isnan(humidity)) {
+      Serial.println("DHT11 read failed; telemetry not published");
+      return;
+    }
   }
 
   char timestamp[30];
@@ -222,7 +233,7 @@ void publishTelemetry() {
   doc["timestamp"] = timestamp;
   doc["temperature"] = temperature;
   doc["humidity"] = humidity;
-  doc["source"] = "real";
+  doc["source"] = source;
 
   String payload;
   serializeJson(doc, payload);
@@ -247,8 +258,10 @@ void setup() {
   digitalWrite(LED_PIN, LOW);
   Serial.println("1. LED initialized");
 
-  dht.begin();
-  Serial.println("DHT11 initialized");
+  if (!USE_SIMULATION) {
+    dht.begin();
+    Serial.println("DHT11 initialized");
+  }
 
   WiFi.mode(WIFI_STA);
   WiFi.persistent(false);

@@ -16,6 +16,6 @@
 #define USE_SIMULATION true
 
 #define DHT_PIN 4
-#define DHT_TYPE DHT22
+#define DHT_TYPE DHT11
 #define LED_PIN 2
 #define TELEMETRY_INTERVAL_MS 10000
