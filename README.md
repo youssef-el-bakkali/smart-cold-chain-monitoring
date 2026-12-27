@@ -574,6 +574,6 @@ The project is ready for demonstration and submission after local credentials ar
 ## Project Team (Binôme)
 
 - **AMAJOUT Mariame** (`mariameamajout-hash`)
-- **EL BAKKALI Youssef** (`elbkyoussef`)
+- **EL BAKKALI Youssef** (`youssef-el-bakkali`)
 
-**Repository:** https://github.com/Amajout-mariame/smart-cold-chain-monitoring
+**Repository:** https://github.com/youssef-el-bakkali/smart-cold-chain-monitoring
